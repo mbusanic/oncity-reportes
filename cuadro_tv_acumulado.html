@@ -1,0 +1,295 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Cuadro Acumulado — TV</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { font-family: Arial, sans-serif; font-size: 13px; background: #f4f6f9; color: #222; padding: 24px; }
+  h1 { font-size: 20px; font-weight: 600; margin-bottom: 4px; color: #1a3a5c; }
+  .subtitle { font-size: 12px; color: #666; margin-bottom: 20px; }
+  .card { background: #fff; border-radius: 8px; border: 1px solid #dde3ea; padding: 20px; margin-bottom: 20px; }
+  label { font-size: 12px; color: #555; display: block; margin-bottom: 5px; }
+  input[type=file] { font-size: 13px; padding: 7px 10px; border: 1px solid #ccc; border-radius: 5px; background: #fff; width: 100%; max-width: 400px; }
+  button { background: #1a3a5c; color: #fff; border: none; border-radius: 5px; padding: 9px 22px; font-size: 13px; cursor: pointer; }
+  button:hover { background: #254f7a; }
+  button:disabled { background: #9bb0c4; cursor: not-allowed; }
+  .btn-secondary { background: #fff; color: #1a3a5c; border: 1px solid #1a3a5c; font-size: 12px; padding: 5px 12px; }
+  .btn-secondary:hover { background: #eef2f7; }
+  #statusMsg { font-size: 12px; color: #555; margin-top: 10px; min-height: 18px; }
+  #diasField { display: none; margin-top: 18px; }
+  #diasContainer { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 6px; }
+  .dia-btn {
+    padding: 6px 14px; border-radius: 20px; border: 2px solid #b0c4d8;
+    background: #eef4fa; cursor: pointer; font-size: 12px; font-family: Arial, sans-serif;
+    color: #1a3a5c; transition: all .15s;
+  }
+  .dia-btn:hover { border-color: #1a3a5c; }
+  .dia-btn.on { background: #1a3a5c; color: #fff; border-color: #1a3a5c; }
+  .acciones-dias { display: flex; gap: 8px; margin-top: 10px; }
+  #output { display: none; }
+  .output-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px; flex-wrap: wrap; gap: 8px; }
+  #tableTitle { font-size: 15px; font-weight: 600; color: #1a3a5c; }
+  .table-wrap { overflow-x: auto; }
+  table { border-collapse: collapse; font-size: 12px; min-width: 700px; }
+  th, td { border: 1px solid #ccc; padding: 5px 8px; text-align: center; white-space: nowrap; }
+  thead tr th { background: #1a3a5c; color: #fff; font-size: 11px; }
+  tbody td:first-child { font-weight: 600; background: #f0f4f8; }
+  .nota { font-size: 11px; color: #777; margin-top: 10px; line-height: 1.6; }
+  .verde    { background: #c6efce !important; }
+  .amarillo { background: #ffeb9c !important; }
+  .rojo     { background: #ffc7ce !important; }
+  #generateBtn { margin-top: 16px; }
+</style>
+</head>
+<body>
+
+<h1>Cuadro Acumulado — Televisores</h1>
+<p class="subtitle">On City Argentina · Línea TV · Selección multi-día</p>
+
+<div class="card">
+  <label>Archivo Excel del sistema (.xlsx)</label>
+  <input type="file" accept=".xlsx,.xls" id="fileInput">
+  <div id="statusMsg"></div>
+
+  <div id="diasField">
+    <label>Seleccioná los días a acumular (podés elegir varios)</label>
+    <div id="diasContainer"></div>
+    <div class="acciones-dias">
+      <button class="btn-secondary" onclick="selAll()">Todos</button>
+      <button class="btn-secondary" onclick="selNone()">Ninguno</button>
+    </div>
+    <button id="generateBtn" onclick="generateTable()">Generar cuadro acumulado</button>
+  </div>
+</div>
+
+<div id="output" class="card">
+  <div class="output-header">
+    <span id="tableTitle"></span>
+    <button class="btn-secondary" onclick="copyTable()">Copiar tabla</button>
+  </div>
+  <div class="table-wrap">
+    <table id="resultTable"></table>
+  </div>
+  <p class="nota">
+    * <strong>Contado:</strong> efectivo / transferencia / débito + TC (genérica o acuerdo bancario) en 1 cuota<br>
+    * <strong>CP:</strong> Crédito Personal (FINANCIADO) — financiación del retail<br>
+    * <strong>TB + 1 cuota total:</strong> TC genérica + TC acuerdo bancario en 2 o más cuotas
+  </p>
+</div>
+
+<script>
+var allData = [];
+var CUOTAS_COLS = [];
+var availableDates = [];
+var selectedDates = {};
+
+var PULGADA_ORDER = ['24T','32T','40T','43T','50T','55T','58T','60T','65T','70T','75T','80T','85T','86T','98T'];
+var PULGADA_LABEL = {
+  '24T':'24','32T':'32','40T':'40-43','43T':'40-43',
+  '50T':'50','55T':'55-58','58T':'55-58','60T':'60-65','65T':'60-65',
+  '70T':'70 +','75T':'70 +','80T':'70 +','85T':'70 +','86T':'70 +','98T':'70 +'
+};
+var COL_DATE=0, COL_RUBRO=1, COL_GCV=6, COL_CUOTAS=9, COL_UNIDS=11;
+
+function xlDateToISO(v) {
+  if(typeof v === 'string' && v.match(/^\d{4}-\d{2}-\d{2}/)) return v.slice(0,10);
+  if(typeof v === 'number') return new Date(Math.round((v-25569)*86400*1000)).toISOString().slice(0,10);
+  return String(v).slice(0,10);
+}
+
+function formatDate(d) {
+  var parts = d.split('-');
+  var dias = ['dom','lun','mar','mié','jue','vie','sáb'];
+  var f = new Date(+parts[0], +parts[1]-1, +parts[2]);
+  return dias[f.getDay()] + ' ' + parts[2] + '/' + parts[1];
+}
+
+function formatDateLong(d) {
+  var parts = d.split('-');
+  var dias = ['dom','lun','mar','mié','jue','vie','sáb'];
+  var f = new Date(+parts[0], +parts[1]-1, +parts[2]);
+  return dias[f.getDay()] + ' ' + parts[2] + '/' + parts[1] + '/' + parts[0];
+}
+
+function toggleDate(date) {
+  selectedDates[date] = !selectedDates[date];
+  var btn = document.querySelector('.dia-btn[data-date="'+date+'"]');
+  if(btn) btn.className = 'dia-btn' + (selectedDates[date] ? ' on' : '');
+}
+
+function selAll() {
+  availableDates.forEach(function(d) { selectedDates[d] = true; });
+  document.querySelectorAll('.dia-btn').forEach(function(b){ b.className = 'dia-btn on'; });
+}
+
+function selNone() {
+  availableDates.forEach(function(d) { selectedDates[d] = false; });
+  document.querySelectorAll('.dia-btn').forEach(function(b){ b.className = 'dia-btn'; });
+}
+
+document.getElementById('fileInput').addEventListener('change', function(e) {
+  var file = e.target.files[0];
+  if(!file) return;
+  document.getElementById('statusMsg').textContent = 'Leyendo archivo...';
+  var reader = new FileReader();
+  reader.onload = function(ev) {
+    try {
+      var wb = XLSX.read(ev.target.result, {type:'binary', cellDates:false});
+      var ws = wb.Sheets[wb.SheetNames[0]];
+      var raw = XLSX.utils.sheet_to_json(ws, {header:1, defval:'', raw:true});
+
+      var hRow = -1;
+      for(var i=0; i<raw.length; i++) {
+        if(raw[i].some(function(c){ return String(c).toLowerCase().includes('rubro'); })) { hRow=i; break; }
+      }
+      if(hRow < 0) { document.getElementById('statusMsg').textContent = 'No se encontró la cabecera.'; return; }
+
+      var dataRows = raw.slice(hRow+1).filter(function(r){ return r[COL_DATE]!=='' && r[COL_RUBRO]!==''; });
+
+      allData = dataRows.map(function(r) {
+        return {
+          fecha:  xlDateToISO(r[COL_DATE]),
+          rubro:  String(r[COL_RUBRO]).trim(),
+          gcv:    String(r[COL_GCV]).trim(),
+          cuotas: parseInt(r[COL_CUOTAS]) || 1,
+          unids:  parseFloat(r[COL_UNIDS]) || 0
+        };
+      });
+
+      var cuotasSet = {};
+      allData.forEach(function(r) {
+        if((r.gcv==='T. CREDITO' || r.gcv==='T. CREDITO ACUERDO BANCARIO') && r.cuotas > 1)
+          cuotasSet[r.cuotas] = true;
+      });
+      CUOTAS_COLS = Object.keys(cuotasSet).map(Number).sort(function(a,b){return a-b;});
+
+      var seen = {};
+      availableDates = [];
+      allData.forEach(function(r){ if(!seen[r.fecha]){ seen[r.fecha]=true; availableDates.push(r.fecha); } });
+      availableDates.sort();
+
+      // Todos seleccionados por defecto
+      selectedDates = {};
+      availableDates.forEach(function(d){ selectedDates[d] = true; });
+
+      var container = document.getElementById('diasContainer');
+      container.innerHTML = availableDates.map(function(d) {
+        return '<button type="button" class="dia-btn on" data-date="'+d+'" onclick="toggleDate(\''+d+'\')">'
+          + formatDate(d) + '</button>';
+      }).join('');
+
+      document.getElementById('diasField').style.display = 'block';
+      document.getElementById('statusMsg').textContent = allData.length + ' registros · ' + availableDates.length + ' días · cuotas: ' + CUOTAS_COLS.join(', ');
+    } catch(err) {
+      document.getElementById('statusMsg').textContent = 'Error: ' + err.message;
+    }
+  };
+  reader.readAsBinaryString(file);
+});
+
+function generateTable() {
+  var sel = availableDates.filter(function(d){ return selectedDates[d]; });
+  if(!sel.length) { alert('Seleccioná al menos un día.'); return; }
+
+  var filteredData = allData.filter(function(r){ return selectedDates[r.fecha]; });
+  var grouped = {};
+
+  filteredData.forEach(function(r) {
+    if(PULGADA_ORDER.indexOf(r.rubro) < 0) return;
+    var label = PULGADA_LABEL[r.rubro] || r.rubro;
+    if(!grouped[label]) grouped[label] = {};
+    var g = grouped[label];
+
+    var isContadoBase = ['CONTADO','T. DEBITO','CUENTA CORRIENTE'].indexOf(r.gcv) >= 0;
+    var isTCGen       = r.gcv === 'T. CREDITO';
+    var isTCAcuerdo   = r.gcv === 'T. CREDITO ACUERDO BANCARIO';
+    var isCP          = r.gcv === 'FINANCIADO';
+
+    if(isContadoBase || ((isTCGen || isTCAcuerdo) && r.cuotas === 1))
+      g.contado = (g.contado||0) + r.unids;
+    if(isCP)
+      g.cp = (g.cp||0) + r.unids;
+    if((isTCGen || isTCAcuerdo) && r.cuotas > 1)
+      g['c'+r.cuotas] = (g['c'+r.cuotas]||0) + r.unids;
+  });
+
+  var seenL = {};
+  var orderedLabels = [];
+  PULGADA_ORDER.forEach(function(p) {
+    var l = PULGADA_LABEL[p];
+    if(!seenL[l] && grouped[l]) { seenL[l]=true; orderedLabels.push(l); }
+  });
+
+  var totalUnids = 0;
+  var rowTotals = {};
+  orderedLabels.forEach(function(l) {
+    var g = grouped[l]||{};
+    var t = (g.contado||0) + (g.cp||0);
+    CUOTAS_COLS.forEach(function(c){ t += g['c'+c]||0; });
+    rowTotals[l] = t;
+    totalUnids += t;
+  });
+
+  function bg(v,tot) { var p=tot?v/tot:0; return p>=0.5?'verde':p>=0.3?'amarillo':'rojo'; }
+  function pct(v,tot) { if(!tot||!v) return '-'; return Math.round(v/tot*100)+'%'; }
+
+  var html = '<thead><tr>';
+  html += '<th colspan="4">FORMA DE PAGO</th>';
+  html += '<th colspan="'+CUOTAS_COLS.length+'">TARJETA BANCARIA</th>';
+  html += '<th colspan="2"></th></tr><tr>';
+  html += '<th style="width:58px">PULGADA</th>';
+  html += '<th style="width:62px">CONTADO</th>';
+  html += '<th style="width:62px">CRÉDITO PERSONAL</th>';
+  html += '<th style="width:78px">TB + 1 CUOTA TOTAL</th>';
+  CUOTAS_COLS.forEach(function(c){ html += '<th style="width:44px">'+c+'</th>'; });
+  html += '<th style="width:72px">SHARE POR PULGADA</th>';
+  html += '<th style="width:44px">UNID</th></tr></thead><tbody>';
+
+  orderedLabels.forEach(function(l) {
+    var g = grouped[l]||{};
+    var contado = g.contado||0;
+    var cp = g.cp||0;
+    var tb = 0; CUOTAS_COLS.forEach(function(c){ tb += g['c'+c]||0; });
+    var unids = rowTotals[l];
+    var share = totalUnids > 0 ? unids/totalUnids : 0;
+
+    html += '<tr>';
+    html += '<td>'+l+'"</td>';
+    html += '<td class="'+bg(contado,unids)+'">'+pct(contado,unids)+'</td>';
+    html += '<td class="'+bg(cp,unids)+'">'+pct(cp,unids)+'</td>';
+    html += '<td class="'+bg(tb,unids)+'">'+pct(tb,unids)+'</td>';
+    CUOTAS_COLS.forEach(function(c){ var v=g['c'+c]||0; html += '<td class="'+bg(v,unids)+'">'+pct(v,unids)+'</td>'; });
+    html += '<td class="'+bg(share,1)+'">'+Math.round(share*100)+'%</td>';
+    html += '<td>'+Math.round(unids)+'</td>';
+    html += '</tr>';
+  });
+
+  html += '</tbody>';
+  document.getElementById('resultTable').innerHTML = html;
+
+  var sorted = sel.slice().sort();
+  var titulo = sel.length === 1
+    ? 'ACUMULADO · ' + formatDateLong(sorted[0]).toUpperCase()
+    : 'ACUMULADO · ' + formatDate(sorted[0]).toUpperCase() + ' AL ' + formatDateLong(sorted[sorted.length-1]).toUpperCase() + ' (' + sel.length + ' días · ' + Math.round(totalUnids) + ' unid.)';
+  document.getElementById('tableTitle').textContent = titulo;
+  document.getElementById('output').style.display = 'block';
+}
+
+function copyTable() {
+  var rows = document.getElementById('resultTable').querySelectorAll('tr');
+  var text = Array.from(rows).map(function(r){
+    return Array.from(r.querySelectorAll('th,td')).map(function(c){ return c.textContent.trim(); }).join('\t');
+  }).join('\n');
+  navigator.clipboard.writeText(text).then(function(){
+    var btn = document.querySelector('[onclick="copyTable()"]');
+    var orig = btn.textContent;
+    btn.textContent = '✓ Copiado';
+    setTimeout(function(){ btn.textContent = orig; }, 2000);
+  });
+}
+</script>
+</body>
+</html>

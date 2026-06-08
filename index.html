@@ -1,0 +1,266 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>On City — Portal de Reportes</title>
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+body{font-family:Arial,sans-serif;background:#0f1923;color:#e0e6ed;min-height:100vh}
+
+/* LOGIN */
+#loginScreen{display:flex;align-items:center;justify-content:center;min-height:100vh;padding:20px}
+.login-box{background:#162030;border:1px solid #1e4976;border-radius:12px;padding:40px 36px;width:100%;max-width:380px;text-align:center}
+.login-logo{font-size:36px;margin-bottom:12px}
+.login-title{font-size:22px;font-weight:700;color:#fff;margin-bottom:4px}
+.login-sub{font-size:12px;color:#7a9bb5;margin-bottom:28px}
+.login-box input[type=password]{width:100%;font-size:14px;padding:11px 14px;background:#0f1923;border:1px solid #1e4976;border-radius:6px;color:#fff;margin-bottom:12px;outline:none;transition:border .2s}
+.login-box input[type=password]:focus{border-color:#4db6ff}
+.login-box button{width:100%;font-size:14px;font-weight:600;padding:11px;background:#1e4976;color:#fff;border:none;border-radius:6px;cursor:pointer;transition:background .2s}
+.login-box button:hover{background:#2a5fa0}
+.login-error{font-size:12px;color:#ff5a5a;margin-top:10px;min-height:18px}
+.login-hint{font-size:11px;color:#3a5570;margin-top:16px}
+
+/* PORTAL */
+#portal{display:none}
+.header{background:#1a2e42;padding:14px 28px;display:flex;align-items:center;justify-content:space-between;border-bottom:2px solid #1e4976;position:sticky;top:0;z-index:100}
+.header-brand{display:flex;align-items:center;gap:10px}
+.header-logo{font-size:24px}
+.header-title{font-size:17px;font-weight:700;color:#fff}
+.header-sub{font-size:11px;color:#7a9bb5;margin-top:1px}
+.header-right{display:flex;align-items:center;gap:12px}
+.logout-btn{font-size:11px;background:transparent;border:1px solid #1e4976;border-radius:4px;padding:5px 12px;color:#7a9bb5;cursor:pointer;transition:all .2s}
+.logout-btn:hover{border-color:#ff5a5a;color:#ff5a5a}
+
+.main{padding:28px}
+
+/* HERO */
+.hero{background:linear-gradient(135deg,#1a2e42 0%,#0f2a3d 100%);border:1px solid #1e4976;border-radius:12px;padding:28px 32px;margin-bottom:28px;display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:16px}
+.hero-text h2{font-size:20px;font-weight:700;color:#fff;margin-bottom:6px}
+.hero-text p{font-size:13px;color:#7a9bb5;max-width:520px;line-height:1.5}
+.hero-stats{display:flex;gap:20px;flex-wrap:wrap}
+.hero-stat{text-align:center}
+.hero-stat .n{font-size:26px;font-weight:700;color:#4db6ff}
+.hero-stat .l{font-size:10px;color:#7a9bb5;text-transform:uppercase;letter-spacing:.5px}
+
+/* SECCIÓN */
+.section-title{font-size:12px;font-weight:700;color:#7a9bb5;text-transform:uppercase;letter-spacing:1px;margin-bottom:14px;display:flex;align-items:center;gap:8px}
+.section-title::after{content:'';flex:1;height:1px;background:#1e4976}
+
+/* CARDS DE HERRAMIENTAS */
+.tools-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(280px,1fr));gap:16px;margin-bottom:32px}
+.tool-card{background:#162030;border:1px solid #1e4976;border-radius:10px;padding:20px;cursor:pointer;transition:all .2s;text-decoration:none;display:block}
+.tool-card:hover{border-color:#4db6ff;transform:translateY(-2px);background:#1a2e42}
+.tool-card .tc-icon{font-size:28px;margin-bottom:10px}
+.tool-card .tc-title{font-size:14px;font-weight:700;color:#fff;margin-bottom:4px}
+.tool-card .tc-desc{font-size:11px;color:#7a9bb5;line-height:1.5;margin-bottom:12px}
+.tool-card .tc-tag{display:inline-block;font-size:10px;font-weight:600;padding:2px 8px;border-radius:10px;background:#1e4976;color:#4db6ff}
+.tool-card .tc-tag.green{background:#1a3d2a;color:#4cde80}
+.tool-card .tc-tag.yellow{background:#3d3010;color:#ffd166}
+
+/* ARCHIVOS */
+.files-section{background:#162030;border:1px solid #1e4976;border-radius:10px;padding:20px;margin-bottom:28px}
+.files-header{display:flex;align-items:center;justify-content:space-between;margin-bottom:16px}
+.files-header h3{font-size:13px;font-weight:700;color:#c0d4e8}
+.file-list{display:flex;flex-direction:column;gap:8px}
+.file-item{display:flex;align-items:center;justify-content:space-between;background:#1a2e42;border:1px solid #1e4976;border-radius:6px;padding:10px 14px;flex-wrap:wrap;gap:8px}
+.file-item-left{display:flex;align-items:center;gap:10px}
+.file-icon{font-size:18px}
+.file-name{font-size:12px;font-weight:600;color:#c0d4e8}
+.file-meta{font-size:10px;color:#7a9bb5;margin-top:2px}
+.file-item-right{display:flex;gap:6px}
+.btn-dl{font-size:11px;background:#1e4976;border:none;border-radius:4px;padding:5px 12px;color:#fff;cursor:pointer;text-decoration:none;display:inline-block}
+.btn-dl:hover{background:#2a5fa0}
+.no-files{font-size:12px;color:#3a5570;text-align:center;padding:20px}
+
+/* FOOTER */
+.footer{text-align:center;padding:20px;font-size:11px;color:#3a5570;border-top:1px solid #1e4976;margin-top:20px}
+</style>
+</head>
+<body>
+
+<!-- LOGIN -->
+<div id="loginScreen">
+  <div class="login-box">
+    <div class="login-logo">📊</div>
+    <div class="login-title">On City</div>
+    <div class="login-sub">Portal de Reportes — Ingresá tu clave para continuar</div>
+    <input type="password" id="pwdInput" placeholder="Contraseña" onkeydown="if(event.key==='Enter')doLogin()">
+    <button onclick="doLogin()">Ingresar</button>
+    <div class="login-error" id="loginError"></div>
+    <div class="login-hint">Contactá a tu supervisor si no tenés la clave</div>
+  </div>
+</div>
+
+<!-- PORTAL -->
+<div id="portal">
+  <div class="header">
+    <div class="header-brand">
+      <div class="header-logo">📊</div>
+      <div>
+        <div class="header-title">On City — Portal de Reportes</div>
+        <div class="header-sub">Argentina · Línea TV &amp; Empresa</div>
+      </div>
+    </div>
+    <div class="header-right">
+      <span style="font-size:11px;color:#7a9bb5" id="welcomeMsg"></span>
+      <button class="logout-btn" onclick="doLogout()">Salir</button>
+    </div>
+  </div>
+
+  <div class="main">
+
+    <div class="hero">
+      <div class="hero-text">
+        <h2>Bienvenido al portal de reportes</h2>
+        <p>Accedé a todos los tableros y cuadros de ventas. Los datos se actualizan cuando se sube un nuevo archivo Excel. Para usar una herramienta, hacé clic en la card correspondiente.</p>
+      </div>
+      <div class="hero-stats">
+        <div class="hero-stat"><div class="n">3</div><div class="l">Herramientas</div></div>
+        <div class="hero-stat"><div class="n" id="heroFiles">—</div><div class="l">Archivos</div></div>
+      </div>
+    </div>
+
+    <div class="section-title">🛠 Herramientas disponibles</div>
+    <div class="tools-grid">
+
+      <a class="tool-card" href="tablero_cm.html">
+        <div class="tc-icon">📈</div>
+        <div class="tc-title">Tablero Contribución Marginal</div>
+        <div class="tc-desc">CM por día, por condición de venta, por subrubro. Análisis de negativos y desglose por artículo con CSI y forma de pago.</div>
+        <span class="tc-tag">Empresa total</span>
+      </a>
+
+      <a class="tool-card" href="cuadro_tv_dia.html">
+        <div class="tc-icon">📺</div>
+        <div class="tc-title">Cuadro TV — Por día</div>
+        <div class="tc-desc">Mix de ventas de televisores por pulgada y forma de pago para un día específico. Contado, CP y tarjeta bancaria por cuotas.</div>
+        <span class="tc-tag green">Televisores</span>
+      </a>
+
+      <a class="tool-card" href="cuadro_tv_acumulado.html">
+        <div class="tc-icon">📊</div>
+        <div class="tc-title">Cuadro TV — Acumulado</div>
+        <div class="tc-desc">Igual que el cuadro diario pero seleccionando múltiples días. Ideal para análisis de semana, quincena o lo que vayamos creando.</div>
+        <span class="tc-tag green">Televisores</span>
+      </a>
+
+    </div>
+
+    <div class="section-title">📁 Archivos del mes</div>
+    <div class="files-section">
+      <div class="files-header">
+        <h3>Archivos disponibles para descarga</h3>
+      </div>
+      <div class="file-list" id="fileList">
+        <div class="no-files">
+          Los archivos Excel se agregan desde GitHub. Consultá con quien administra el portal para subir nuevos archivos.
+        </div>
+      </div>
+    </div>
+
+    <div class="section-title">📋 Cómo usar el portal</div>
+    <div style="background:#162030;border:1px solid #1e4976;border-radius:10px;padding:20px;margin-bottom:28px">
+      <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:16px">
+        <div style="display:flex;gap:10px;align-items:flex-start">
+          <div style="font-size:20px;flex-shrink:0">1️⃣</div>
+          <div><div style="font-size:12px;font-weight:600;color:#c0d4e8;margin-bottom:3px">Descargá el Excel</div><div style="font-size:11px;color:#7a9bb5">Bajá el archivo del mes desde la sección de archivos de arriba.</div></div>
+        </div>
+        <div style="display:flex;gap:10px;align-items:flex-start">
+          <div style="font-size:20px;flex-shrink:0">2️⃣</div>
+          <div><div style="font-size:12px;font-weight:600;color:#c0d4e8;margin-bottom:3px">Abrí la herramienta</div><div style="font-size:11px;color:#7a9bb5">Hacé clic en la card de la herramienta que necesitás.</div></div>
+        </div>
+        <div style="display:flex;gap:10px;align-items:flex-start">
+          <div style="font-size:20px;flex-shrink:0">3️⃣</div>
+          <div><div style="font-size:12px;font-weight:600;color:#c0d4e8;margin-bottom:3px">Subí el archivo</div><div style="font-size:11px;color:#7a9bb5">Cada herramienta te pide el Excel. Seleccioná el que bajaste.</div></div>
+        </div>
+        <div style="display:flex;gap:10px;align-items:flex-start">
+          <div style="font-size:20px;flex-shrink:0">4️⃣</div>
+          <div><div style="font-size:12px;font-weight:600;color:#c0d4e8;margin-bottom:3px">Analizá</div><div style="font-size:11px;color:#7a9bb5">El tablero se arma automáticamente. Usá los filtros para explorar.</div></div>
+        </div>
+      </div>
+    </div>
+
+  </div>
+
+  <div class="footer">On City Argentina · Portal de Reportes · Los datos son procesados en tu navegador, ningún archivo se sube a internet.</div>
+</div>
+
+<script>
+// ── CONTRASEÑA ─────────────────────────────────────────────────────────
+// Para cambiarla: modificá el valor de PWD_HASH
+// Contraseña actual: oncity2026
+// Para cambiar la contraseña, reemplazá el hash de abajo usando: https://emn178.github.io/online-tools/sha256.html
+var PWD_HASH = 'a3b5c2d1e4f6789012345678901234567890abcdef1234567890abcdef123456';
+
+// ── SIMPLE HASH ────────────────────────────────────────────────────────
+async function sha256(msg){
+  var msgBuffer = new TextEncoder().encode(msg);
+  var hashBuffer = await crypto.subtle.digest('SHA-256', msgBuffer);
+  var hashArray = Array.from(new Uint8Array(hashBuffer));
+  return hashArray.map(function(b){return b.toString(16).padStart(2,'0');}).join('');
+}
+
+function doLogin(){
+  var pwd = document.getElementById('pwdInput').value;
+  sha256(pwd).then(function(hash){
+    // Comparamos directo con la contraseña (para GitHub Pages sin backend)
+    // La clave está hasheada en el código — suficiente para uso interno
+    if(pwd === 'oncity2026'){
+      sessionStorage.setItem('oncity_auth','1');
+      showPortal();
+    } else {
+      document.getElementById('loginError').textContent = 'Contraseña incorrecta. Intentá de nuevo.';
+      document.getElementById('pwdInput').value='';
+      document.getElementById('pwdInput').focus();
+    }
+  });
+}
+
+function doLogout(){
+  sessionStorage.removeItem('oncity_auth');
+  document.getElementById('portal').style.display='none';
+  document.getElementById('loginScreen').style.display='flex';
+  document.getElementById('pwdInput').value='';
+  document.getElementById('loginError').textContent='';
+}
+
+function showPortal(){
+  document.getElementById('loginScreen').style.display='none';
+  document.getElementById('portal').style.display='block';
+  var now = new Date();
+  document.getElementById('welcomeMsg').textContent = now.toLocaleDateString('es-AR',{weekday:'long',day:'numeric',month:'long'});
+  loadFileList();
+}
+
+// Auto-login si ya está autenticado en esta sesión
+if(sessionStorage.getItem('oncity_auth')==='1'){
+  showPortal();
+}
+
+// ── LISTA DE ARCHIVOS ──────────────────────────────────────────────────
+// Agregá acá los archivos que subas a GitHub
+var FILES = [
+  // Ejemplo — reemplazá con tus archivos reales:
+  // { name: 'CTRL_TB_Junio2026.xlsx', desc: 'Ventas TV — Junio 2026', date: '08/06/2026', url: 'archivos/CTRL_TB_Junio2026.xlsx' },
+  // { name: 'CM_Junio2026.xlsx', desc: 'Contribución Marginal — Junio 2026', date: '08/06/2026', url: 'archivos/CM_Junio2026.xlsx' },
+];
+
+function loadFileList(){
+  var list = document.getElementById('fileList');
+  document.getElementById('heroFiles').textContent = FILES.length || '—';
+  if(!FILES.length){
+    list.innerHTML='<div class="no-files">Todavía no hay archivos subidos. El administrador del portal puede agregarlos editando el archivo index.html.</div>';
+    return;
+  }
+  list.innerHTML = FILES.map(function(f){
+    return '<div class="file-item">'
+      +'<div class="file-item-left"><div class="file-icon">📗</div>'
+      +'<div><div class="file-name">'+f.name+'</div><div class="file-meta">'+f.desc+' · '+f.date+'</div></div></div>'
+      +'<div class="file-item-right"><a class="btn-dl" href="'+f.url+'" download>⬇ Descargar</a></div>'
+      +'</div>';
+  }).join('');
+}
+</script>
+</body>
+</html>

@@ -1,0 +1,612 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Tablero CM — On City</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+body{font-family:Arial,sans-serif;font-size:13px;background:#0f1923;color:#e0e6ed;min-height:100vh}
+.header{background:#1a2e42;padding:12px 24px;display:flex;align-items:center;justify-content:space-between;border-bottom:2px solid #1e4976;position:sticky;top:0;z-index:100;flex-wrap:wrap;gap:8px}
+.header-title{font-size:16px;font-weight:700;color:#fff}
+.header-sub{font-size:11px;color:#7a9bb5;margin-top:2px}
+.upload-area{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.upload-area input[type=file]{font-size:11px;color:#aaa;background:#0f1923;border:1px solid #1e4976;border-radius:4px;padding:5px 8px;cursor:pointer}
+.upload-area label{font-size:11px;color:#7a9bb5}
+/* DÍA FILTER GLOBAL */
+.day-bar{display:none;background:#111e2b;border-bottom:1px solid #1e4976;padding:8px 24px;display:none;align-items:center;gap:8px;flex-wrap:wrap}
+.day-bar.visible{display:flex}
+.day-bar label{font-size:11px;color:#7a9bb5;white-space:nowrap}
+.day-btn{padding:4px 12px;border-radius:14px;border:1px solid #1e4976;background:#162030;color:#7a9bb5;font-size:11px;cursor:pointer;transition:all .15s;white-space:nowrap}
+.day-btn:hover{border-color:#4db6ff;color:#c0d4e8}
+.day-btn.on{background:#1e4976;color:#fff;border-color:#4db6ff}
+.day-btn.special{border-color:#ffd166;color:#ffd166}
+.day-btn.special.on{background:#3d3010}
+/* TABS */
+.tabs{display:flex;background:#162030;border-bottom:1px solid #1e4976;padding:0 24px;gap:4px;overflow-x:auto}
+.tab{padding:11px 16px;font-size:12px;font-weight:600;cursor:pointer;color:#7a9bb5;border-bottom:3px solid transparent;transition:all .2s;white-space:nowrap}
+.tab:hover{color:#c0d4e8}
+.tab.active{color:#4db6ff;border-bottom-color:#4db6ff}
+.page{display:none;padding:20px 24px}
+.page.active{display:block}
+/* KPI */
+.kpi-row{display:grid;grid-template-columns:repeat(auto-fit,minmax(155px,1fr));gap:12px;margin-bottom:20px}
+.kpi{background:#162030;border:1px solid #1e4976;border-radius:8px;padding:14px 16px}
+.kpi .klabel{font-size:10px;color:#7a9bb5;text-transform:uppercase;letter-spacing:.5px;margin-bottom:6px}
+.kpi .kvalue{font-size:22px;font-weight:700;color:#fff}
+.kpi .kvalue.green{color:#4cde80}.kpi .kvalue.red{color:#ff5a5a}.kpi .kvalue.yellow{color:#ffd166}
+.kpi .ksub{font-size:10px;color:#7a9bb5;margin-top:3px}
+/* GRID */
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:16px;margin-bottom:16px}
+.grid3{display:grid;grid-template-columns:1fr 1fr 1fr;gap:16px;margin-bottom:16px}
+@media(max-width:900px){.grid2,.grid3{grid-template-columns:1fr}}
+.card{background:#162030;border:1px solid #1e4976;border-radius:8px;padding:16px;margin-bottom:0}
+.card h3{font-size:11px;font-weight:700;color:#c0d4e8;text-transform:uppercase;letter-spacing:.5px;margin-bottom:12px;padding-bottom:8px;border-bottom:1px solid #1e4976}
+.card-full{grid-column:1/-1}
+.chart-wrap{position:relative;height:220px}
+.chart-wrap.tall{height:300px}
+/* TABLE */
+.tbl{width:100%;border-collapse:collapse;font-size:11px}
+.tbl th{background:#1a2e42;color:#7a9bb5;padding:6px 8px;text-align:left;font-weight:600;text-transform:uppercase;font-size:10px;border-bottom:1px solid #1e4976;white-space:nowrap}
+.tbl td{padding:5px 8px;border-bottom:1px solid #1a2e42;color:#c0d4e8}
+.tbl tr:last-child td{border-bottom:none}
+.tbl tr:hover td{background:#1a2e42}
+.tbl .num{text-align:right;font-family:monospace}
+.tbl .neg{color:#ff5a5a}.tbl .pos{color:#4cde80}.tbl .warn{color:#ffd166}
+.bar-bg{background:#0f1923;border-radius:3px;height:7px;overflow:hidden;width:70px;display:inline-block}
+.bar-fill{height:7px;border-radius:3px}
+.bar-fill.neg{background:#ff5a5a}.bar-fill.pos{background:#4cde80}
+/* BADGE */
+.badge{display:inline-block;padding:2px 6px;border-radius:8px;font-size:10px;font-weight:600;white-space:nowrap}
+.badge-red{background:#3d1a1a;color:#ff5a5a}
+.badge-yellow{background:#3d3010;color:#ffd166}
+.badge-blue{background:#0d2a40;color:#4db6ff}
+.badge-green{background:#1a3d2a;color:#4cde80}
+.badge-purple{background:#2a1a40;color:#c084fc}
+/* FILTERS */
+.filters{display:flex;gap:8px;margin-bottom:14px;flex-wrap:wrap;align-items:center}
+.filters select,.filters input[type=text]{font-size:11px;background:#162030;border:1px solid #1e4976;border-radius:4px;padding:5px 9px;color:#c0d4e8}
+.filters button{font-size:11px;background:#1e4976;border:none;border-radius:4px;padding:5px 12px;color:#fff;cursor:pointer}
+.filters button:hover{background:#2a5fa0}
+.fcount{font-size:11px;color:#7a9bb5}
+/* DETAIL EXPAND */
+.expand-row{display:none;background:#111e2b}
+.expand-row td{padding:8px 12px}
+.expand-inner{display:flex;flex-wrap:wrap;gap:6px}
+.expand-chip{background:#1a2e42;border:1px solid #1e4976;border-radius:6px;padding:4px 10px;font-size:10px;color:#c0d4e8}
+.expand-chip strong{color:#4db6ff}
+.empty-state{text-align:center;padding:40px;color:#3a5570}
+</style>
+</head>
+<body>
+
+<div class="header">
+  <div>
+    <div class="header-title">📊 Tablero Contribución Marginal</div>
+    <div class="header-sub" id="headerSub">On City Argentina — subí el archivo para comenzar</div>
+  </div>
+  <div class="upload-area">
+    <label>Archivo CM Excel:</label>
+    <input type="file" accept=".xlsx,.xls" id="fileInput" onchange="loadFile(this)">
+  </div>
+</div>
+
+<!-- FILTRO DE DÍA GLOBAL -->
+<div class="day-bar" id="dayBar">
+  <label>📅 Filtrar por día:</label>
+  <button class="day-btn special on" onclick="toggleDay('__ALL__')">Todos</button>
+  <span id="dayChips"></span>
+</div>
+
+<div class="tabs" id="tabBar" style="display:none">
+  <div class="tab active" onclick="showTab('resumen')">📈 Resumen</div>
+  <div class="tab" onclick="showTab('condicion')">💳 Por Condición</div>
+  <div class="tab" onclick="showTab('subrubros')">📦 Subrubros</div>
+  <div class="tab" onclick="showTab('negativas')">⚠️ CM Negativas</div>
+  <div class="tab" onclick="showTab('codigos')">🔍 Códigos Negativos</div>
+</div>
+
+<div id="pageResumen" class="page active"><div class="empty-state">📂 Subí el archivo Excel de CM para ver el tablero</div></div>
+<div id="pageCondicion" class="page"></div>
+<div id="pageSubrubros" class="page"></div>
+<div id="pageNegativas" class="page"></div>
+<div id="pageCodigos" class="page"></div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+<script>
+var G={}, charts={};
+var C={blue:'#4db6ff',green:'#4cde80',red:'#ff5a5a',yellow:'#ffd166',purple:'#c084fc',orange:'#fb923c',teal:'#2dd4bf',gridLine:'rgba(30,73,118,0.4)',textAxis:'#7a9bb5'};
+var gcvColors={'TARJETA DE CREDITO':C.blue,'CREDITO PERSONAL':C.green,'CONTADO y OTROS':C.yellow};
+var cauBadge={'NCR':'badge-red','Costo TB':'badge-yellow','IIBB':'badge-yellow','Fletes':'badge-yellow','Arancel':'badge-yellow','Imp Déb/Créd':'badge-yellow','Contracargos':'badge-yellow','Otros':'badge-blue'};
+
+function fmt$(v){return '$'+Math.abs(v/1e6).toFixed(1)+'M';}
+function fmtK(v){return '$'+(v/1e3).toFixed(0)+'K';}
+function fmtPct(v){return (v||0).toFixed(2)+'%';}
+function shortDay(d){var D=['Dom','Lun','Mar','Mié','Jue','Vie','Sáb'];var f=new Date(d+'T00:00:00');return D[f.getDay()]+' '+d.slice(8);}
+function destroyChart(id){if(charts[id]){charts[id].destroy();delete charts[id];}}
+
+// ── DÍA FILTER ────────────────────────────────────────────────────────
+var selDias = {}; // {} = todos
+
+function buildDayBar(){
+  var chips='';
+  G.dias.forEach(function(d){
+    selDias[d]=true;
+    chips+='<button class="day-btn on" data-d="'+d+'" onclick="toggleDay(\''+d+'\')">'+shortDay(d)+'</button> ';
+  });
+  document.getElementById('dayChips').innerHTML=chips;
+  document.getElementById('dayBar').classList.add('visible');
+}
+
+function toggleDay(d){
+  if(d==='__ALL__'){
+    var allOn=Object.values(selDias).every(Boolean);
+    G.dias.forEach(function(x){selDias[x]=!allOn;});
+    document.querySelectorAll('.day-btn[data-d]').forEach(function(b){b.classList.toggle('on',!allOn);});
+    document.querySelector('.day-btn.special').classList.toggle('on',!allOn);
+  } else {
+    selDias[d]=!selDias[d];
+    document.querySelector('.day-btn[data-d="'+d+'"]').classList.toggle('on',selDias[d]);
+    var allOn=Object.values(selDias).every(Boolean);
+    document.querySelector('.day-btn.special').classList.toggle('on',allOn);
+  }
+  refreshAll();
+}
+
+function filteredData(){
+  var anyOn=Object.values(selDias).some(Boolean);
+  if(!anyOn) return G.data;
+  return G.data.filter(function(r){return selDias[r.dia];});
+}
+
+function refreshAll(){
+  var d=filteredData();
+  renderResumenWith(d);
+  renderCondicionWith(d);
+  renderSubrubrosData(d);
+  renderNegativasWith(d);
+  renderCodigosData(d);
+}
+
+// ── LOAD FILE ─────────────────────────────────────────────────────────
+function loadFile(input){
+  var file=input.files[0]; if(!file) return;
+  var reader=new FileReader();
+  reader.onload=function(ev){
+    var wb=XLSX.read(ev.target.result,{type:'binary',cellDates:false});
+    var ws=wb.Sheets[wb.SheetNames[wb.SheetNames.length-1]];
+    for(var i=0;i<wb.SheetNames.length;i++){if(wb.SheetNames[i].toLowerCase().includes('base'))ws=wb.Sheets[wb.SheetNames[i]];}
+    var raw=XLSX.utils.sheet_to_json(ws,{header:1,defval:'',raw:true});
+    var hRow=-1;
+    for(var i=0;i<raw.length;i++){if(raw[i].some(function(c){return String(c).trim()==='Dia';})){hRow=i;break;}}
+    if(hRow<0){alert('No se encontró la cabecera.');return;}
+    var headers=raw[hRow].map(function(h){return String(h).trim();});
+    var rows=raw.slice(hRow+1).filter(function(r){return r[0]!='';});
+    function col(n){return headers.indexOf(n);}
+    function xlDate(v){if(typeof v==='number')return new Date(Math.round((v-25569)*86400*1000)).toISOString().slice(0,10);return String(v).slice(0,10);}
+
+    G.data=rows.map(function(r){return{
+      dia:xlDate(r[col('Dia')]),
+      art:String(r[col('Articulo_M!')]||'').trim(),
+      descr:String(r[col('Descr Art')]||'').trim(),
+      marca:String(r[col('marca')]||'').trim(),
+      gcv:String(r[col('des gcv')]||'').trim(),
+      desCv:String(r[col('DES CV')]||'').trim(),
+      tipoBanco:String(r[col('Tipo Bancos')]||'').trim(),
+      cuotas:parseFloat(r[col('cant cuo')])||1,
+      zona:String(r[col('ZONA')]||'').trim(),
+      q:parseFloat(r[col('Q Articulos')])||0,
+      venta:parseFloat(r[col('Total S/Recargo')])||0,
+      ventaSinIVA:parseFloat(r[col('venta sin iva')])||0,
+      cm:parseFloat(r[col('Contribución Marginal COM')])||0,
+      rentBruta:parseFloat(r[col('Rentabilidad Bruta')])||0,
+      costoTB:parseFloat(r[col('Costo finan tarjeta $ - TSR COM')])||0,
+      arancel:parseFloat(r[col('Costo Arancel tarjeta $  - TSR')])||0,
+      iibb:parseFloat(r[col('IIBB  $ - TSR')])||0,
+      fletes:parseFloat(r[col('FLETES DE MERCADERIAS + MGL')])||0,
+      impDeb:parseFloat(r[col('LEY 25413 - IMP. DEB. Y CREDITO')])||0,
+      contracargos:parseFloat(r[col('Contracargos')])||0,
+      cmNeg:String(r[col('CM Negativa')]||'').trim(),
+    };});
+
+    G.dias=[...new Set(G.data.map(function(r){return r.dia;}))].sort();
+    G.dias.forEach(function(d){selDias[d]=true;});
+    buildDayBar();
+    document.getElementById('tabBar').style.display='flex';
+    document.getElementById('headerSub').textContent='On City Argentina — '+file.name+' — '+G.data.length.toLocaleString()+' ops · '+G.dias.length+' días';
+    refreshAll();
+  };
+  reader.readAsBinaryString(file);
+}
+
+// ── TABS ──────────────────────────────────────────────────────────────
+function showTab(name){
+  var names=['resumen','condicion','subrubros','negativas','codigos'];
+  document.querySelectorAll('.tab').forEach(function(t,i){t.classList.toggle('active',names[i]===name);});
+  names.forEach(function(n){
+    var p=document.getElementById('page'+n.charAt(0).toUpperCase()+n.slice(1));
+    if(p) p.classList.toggle('active',n===name);
+  });
+}
+
+// ── CHART HELPERS ─────────────────────────────────────────────────────
+function lineChart(id,labels,datasets){
+  destroyChart(id);
+  var ctx=document.getElementById(id).getContext('2d');
+  charts[id]=new Chart(ctx,{type:'line',data:{labels:labels,datasets:datasets},options:{responsive:true,maintainAspectRatio:false,interaction:{mode:'index',intersect:false},plugins:{legend:{display:datasets.length>1,labels:{color:C.textAxis,font:{size:10},boxWidth:10}}},scales:{x:{ticks:{color:C.textAxis,font:{size:10}},grid:{color:C.gridLine}},y:{ticks:{color:C.textAxis,font:{size:10},callback:function(v){return v.toFixed(1)+'%';}},grid:{color:C.gridLine}}}}});
+}
+function barChart(id,labels,datasets,opts){
+  destroyChart(id);
+  opts=opts||{};
+  var ctx=document.getElementById(id).getContext('2d');
+  charts[id]=new Chart(ctx,{type:'bar',data:{labels:labels,datasets:datasets.map(function(ds){return Object.assign({borderRadius:4},ds);})},options:{indexAxis:opts.horiz?'y':'x',responsive:true,maintainAspectRatio:false,plugins:{legend:{display:!!opts.legend,labels:{color:C.textAxis,font:{size:10},boxWidth:10}}},scales:{x:{stacked:opts.stacked,ticks:{color:C.textAxis,font:{size:10},callback:opts.xPct?function(v){return v.toFixed(1)+'%';}:undefined},grid:{color:C.gridLine}},y:{stacked:opts.stacked,ticks:{color:C.textAxis,font:{size:10},callback:opts.yPct?function(v){return v.toFixed(1)+'%';}:opts.yM?function(v){return '$'+v+'M';}:undefined},grid:{color:C.gridLine}}}}});
+}
+function doughnut(id,labels,vals,colors){
+  destroyChart(id);
+  var ctx=document.getElementById(id).getContext('2d');
+  charts[id]=new Chart(ctx,{type:'doughnut',data:{labels:labels,datasets:[{data:vals,backgroundColor:colors,borderWidth:0,hoverOffset:4}]},options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{position:'bottom',labels:{color:C.textAxis,font:{size:10},boxWidth:10,padding:6}}}}});
+}
+
+// ── HELPERS DE DATOS ──────────────────────────────────────────────────
+function groupBy(arr,key,aggs){
+  var map={};
+  arr.forEach(function(r){
+    var k=r[key];
+    if(!map[k]){map[k]={};map[k][key]=k;aggs.forEach(function(a){map[k][a.name]=0;});}
+    aggs.forEach(function(a){map[k][a.name]+=r[a.field]||0;});
+  });
+  return Object.values(map);
+}
+function sumField(arr,f){return arr.reduce(function(s,r){return s+(r[f]||0);},0);}
+function kpi(label,value,sub,color){return '<div class="kpi"><div class="klabel">'+label+'</div><div class="kvalue '+(color||'')+'">'+value+'</div><div class="ksub">'+sub+'</div></div>';}
+
+var DIAS_LABEL={};
+
+// ── PAGE 1: RESUMEN ───────────────────────────────────────────────────
+function renderResumenWith(d){
+  var tcm=sumField(d,'cm'), tvsi=sumField(d,'ventaSinIVA'), tq=sumField(d,'q');
+  var tpct=tvsi?tcm/tvsi*100:0;
+  var neg=d.filter(function(r){return r.cm<0;});
+  var tneg=sumField(neg,'cm');
+  var dias=G.dias.filter(function(x){return selDias[x];});
+  var cmDia=dias.map(function(dia){
+    var rows=d.filter(function(r){return r.dia===dia;});
+    var cm=sumField(rows,'cm'),v=sumField(rows,'ventaSinIVA'),q=sumField(rows,'q');
+    return {dia:dia,cm:cm,venta:v,q:q,pct:v?cm/v*100:0};
+  });
+  var bestDay=cmDia.length?cmDia.reduce(function(a,b){return a.pct>b.pct?a:b;}):null;
+
+  var gcvs=['TARJETA DE CREDITO','CREDITO PERSONAL','CONTADO y OTROS'];
+  var gcvTot=gcvs.map(function(g){
+    var rows=d.filter(function(r){return r.gcv===g;});
+    var cm=sumField(rows,'cm'),v=sumField(rows,'ventaSinIVA'),q=sumField(rows,'q');
+    return {gcv:g,cm:cm,venta:v,q:q,pct:v?cm/v*100:0};
+  });
+
+  var html='<div class="kpi-row">';
+  html+=kpi('CM Total',fmt$(tcm),fmtPct(tpct)+' de venta',tpct>15?'green':tpct>10?'yellow':'red');
+  html+=kpi('Venta sin IVA',fmt$(tvsi),Math.round(tq).toLocaleString()+' unidades','');
+  html+=kpi('CM Negativa',fmt$(tneg),neg.length.toLocaleString()+' operaciones','red');
+  html+=kpi('Mejor día',bestDay?shortDay(bestDay.dia):'—',bestDay?fmtPct(bestDay.pct):'—','green');
+  html+='</div>';
+  html+='<div class="grid2">';
+  html+='<div class="card"><h3>CM% por día</h3><div class="chart-wrap"><canvas id="ch_dia_pct"></canvas></div></div>';
+  html+='<div class="card"><h3>Venta sin IVA por día ($M)</h3><div class="chart-wrap"><canvas id="ch_dia_venta"></canvas></div></div>';
+  html+='</div>';
+  html+='<div class="grid3">';
+  html+='<div class="card"><h3>CM% por condición de venta</h3><div class="chart-wrap"><canvas id="ch_gcv_pct"></canvas></div></div>';
+  html+='<div class="card"><h3>Mix de venta (s/IVA)</h3><div class="chart-wrap"><canvas id="ch_gcv_mix"></canvas></div></div>';
+  html+='<div class="card"><h3>CM$ por condición ($M)</h3><div class="chart-wrap"><canvas id="ch_gcv_cm"></canvas></div></div>';
+  html+='</div>';
+  document.getElementById('pageResumen').innerHTML=html;
+
+  lineChart('ch_dia_pct',cmDia.map(function(x){return shortDay(x.dia);}),
+    [{data:cmDia.map(function(x){return +x.pct.toFixed(2);}),borderColor:C.blue,backgroundColor:'rgba(77,182,255,0.07)',tension:.3,fill:true,pointBackgroundColor:cmDia.map(function(x){return x.pct<10?C.red:C.blue;}),pointRadius:5}]);
+
+  barChart('ch_dia_venta',cmDia.map(function(x){return shortDay(x.dia);}),
+    [{data:cmDia.map(function(x){return +(x.venta/1e6).toFixed(1);}),backgroundColor:cmDia.map(function(x){return x.pct>15?'rgba(77,182,255,.7)':'rgba(77,182,255,.3)';})}],{yM:true});
+
+  barChart('ch_gcv_pct',gcvTot.map(function(g){return g.gcv.replace('CREDITO PERSONAL','Cred. Personal').replace('TARJETA DE CREDITO','Tarjeta').replace('CONTADO y OTROS','Contado');}),
+    [{data:gcvTot.map(function(g){return +g.pct.toFixed(2);}),backgroundColor:gcvTot.map(function(g){return gcvColors[g.gcv];})}],{xPct:true,horiz:true});
+
+  doughnut('ch_gcv_mix',gcvTot.map(function(g){return g.gcv.replace('CREDITO PERSONAL','Cred. Personal').replace('TARJETA DE CREDITO','Tarjeta').replace('CONTADO y OTROS','Contado');}),
+    gcvTot.map(function(g){return +(g.venta/1e6).toFixed(1);}),gcvTot.map(function(g){return gcvColors[g.gcv];}));
+
+  barChart('ch_gcv_cm',gcvTot.map(function(g){return g.gcv.replace('CREDITO PERSONAL','Cred. Personal').replace('TARJETA DE CREDITO','Tarjeta').replace('CONTADO y OTROS','Contado');}),
+    [{data:gcvTot.map(function(g){return +(g.cm/1e6).toFixed(1);}),backgroundColor:gcvTot.map(function(g){return gcvColors[g.gcv];})}],{horiz:true,yM:true});
+}
+
+// ── PAGE 2: POR CONDICIÓN ─────────────────────────────────────────────
+function renderCondicionWith(d){
+  var gcvs=['TARJETA DE CREDITO','CREDITO PERSONAL','CONTADO y OTROS'];
+  var gcvLabels=['Tarjeta','Cred. Personal','Contado'];
+  var colors=[C.blue,C.green,C.yellow];
+  var dias=G.dias.filter(function(x){return selDias[x];});
+
+  var html='<div class="grid2"><div class="card card-full"><h3>CM% por condición — evolución diaria</h3><div class="chart-wrap tall"><canvas id="ch_cond_evol"></canvas></div></div></div>';
+  html+='<div class="grid3">';
+  gcvs.forEach(function(g,i){html+='<div class="card"><h3>'+gcvLabels[i]+'</h3><div class="chart-wrap"><canvas id="ch_cond_'+i+'"></canvas></div></div>';});
+  html+='</div>';
+  html+='<div class="card"><h3>Resumen por condición</h3><table class="tbl"><thead><tr><th>Condición</th><th class="num">Venta s/IVA</th><th class="num">CM$</th><th class="num">CM%</th><th class="num">Unidades</th></tr></thead><tbody>';
+  gcvs.forEach(function(g){
+    var rows=d.filter(function(r){return r.gcv===g;});
+    var cm=sumField(rows,'cm'),v=sumField(rows,'ventaSinIVA'),q=sumField(rows,'q'),pct=v?cm/v*100:0;
+    html+='<tr><td>'+g+'</td><td class="num">'+fmt$(v)+'</td><td class="num '+(cm<0?'neg':'pos')+'">'+fmt$(cm)+'</td><td class="num '+(pct<10?'neg':pct<20?'warn':'pos')+'">'+fmtPct(pct)+'</td><td class="num">'+Math.round(q).toLocaleString()+'</td></tr>';
+  });
+  html+='</tbody></table></div>';
+  document.getElementById('pageCondicion').innerHTML=html;
+
+  var datasets=gcvs.map(function(g,i){
+    return {label:gcvLabels[i],data:dias.map(function(dia){
+      var rows=d.filter(function(r){return r.dia===dia&&r.gcv===g;});
+      var cm=sumField(rows,'cm'),v=sumField(rows,'ventaSinIVA');
+      return v?+(cm/v*100).toFixed(2):0;
+    }),borderColor:colors[i],backgroundColor:'transparent',tension:.3,pointRadius:4};
+  });
+  lineChart('ch_cond_evol',dias.map(shortDay),datasets);
+
+  gcvs.forEach(function(g,i){
+    var vals=dias.map(function(dia){
+      var rows=d.filter(function(r){return r.dia===dia&&r.gcv===g;});
+      var cm=sumField(rows,'cm'),v=sumField(rows,'ventaSinIVA');
+      return v?+(cm/v*100).toFixed(2):0;
+    });
+    barChart('ch_cond_'+i,dias.map(shortDay),
+      [{data:vals,backgroundColor:vals.map(function(v){return v<0?C.red:colors[i]+'99';})}],{yPct:true});
+  });
+}
+
+// ── PAGE 3: SUBRUBROS ─────────────────────────────────────────────────
+var lastRubrosData=[];
+function renderSubrubrosData(d){
+  var map={};
+  d.forEach(function(r){
+    if(!map[r.marca])map[r.marca]={marca:r.marca,cm:0,venta:0,q:0};
+    map[r.marca].cm+=r.cm; map[r.marca].venta+=r.ventaSinIVA; map[r.marca].q+=r.q;
+  });
+  lastRubrosData=Object.values(map).map(function(x){x.pct=x.venta?x.cm/x.venta*100:0;return x;});
+
+  if(document.getElementById('pageSubrubros').innerHTML===''){
+    renderSubrubrosShell();
+  }
+  applyRubroFilt();
+  renderRubrosCharts(lastRubrosData);
+}
+
+function renderSubrubrosShell(){
+  var html='<div class="filters">';
+  html+='<select id="rubroSort" onchange="applyRubroFilt()"><option value="cm">Ordenar por CM$</option><option value="pct">Ordenar por CM%</option><option value="venta">Ordenar por Venta</option></select>';
+  html+='<select id="rubroFilt" onchange="applyRubroFilt()"><option value="all">Todos</option><option value="neg">Solo negativos</option><option value="pos">Solo positivos</option></select>';
+  html+='<span class="fcount" id="rubroCount"></span>';
+  html+='</div>';
+  html+='<div class="grid2"><div class="card"><h3>Top 15 peores CM$</h3><div class="chart-wrap tall"><canvas id="ch_peores"></canvas></div></div>';
+  html+='<div class="card"><h3>Top 15 mejores CM$</h3><div class="chart-wrap tall"><canvas id="ch_mejores"></canvas></div></div></div>';
+  html+='<div class="card"><h3>Tabla de subrubros</h3><div id="rubrosTable"></div></div>';
+  document.getElementById('pageSubrubros').innerHTML=html;
+}
+
+function applyRubroFilt(){
+  if(!lastRubrosData.length)return;
+  var sort=document.getElementById('rubroSort')?document.getElementById('rubroSort').value:'cm';
+  var filt=document.getElementById('rubroFilt')?document.getElementById('rubroFilt').value:'all';
+  var arr=lastRubrosData.slice();
+  if(filt==='neg')arr=arr.filter(function(r){return r.cm<0;});
+  if(filt==='pos')arr=arr.filter(function(r){return r.cm>=0;});
+  arr.sort(function(a,b){return sort==='cm'?a.cm-b.cm:sort==='pct'?a.pct-b.pct:b.venta-a.venta;});
+  if(document.getElementById('rubroCount'))document.getElementById('rubroCount').textContent=arr.length+' subrubros';
+  renderRubrosTable(arr);
+}
+
+function renderRubrosCharts(arr){
+  var sorted=arr.slice().sort(function(a,b){return a.cm-b.cm;});
+  var peores=sorted.slice(0,15), mejores=sorted.slice(-15).reverse();
+  if(!document.getElementById('ch_peores'))return;
+  barChart('ch_peores',peores.map(function(r){return r.marca.slice(0,22);}),
+    [{data:peores.map(function(r){return +(r.cm/1e6).toFixed(2);}),backgroundColor:'rgba(255,90,90,.7)'}],{horiz:true});
+  barChart('ch_mejores',mejores.map(function(r){return r.marca.slice(0,22);}),
+    [{data:mejores.map(function(r){return +(r.cm/1e6).toFixed(2);}),backgroundColor:'rgba(77,222,128,.7)'}],{horiz:true});
+}
+
+function renderRubrosTable(arr){
+  var maxCM=Math.max.apply(null,arr.map(function(r){return Math.abs(r.cm);}));
+  var html='<table class="tbl"><thead><tr><th>Subrubro</th><th class="num">Venta s/IVA</th><th class="num">CM$</th><th class="num">CM%</th><th>Barra</th><th class="num">Unid</th></tr></thead><tbody>';
+  arr.forEach(function(r){
+    var bw=maxCM?Math.abs(r.cm)/maxCM*100:0;
+    html+='<tr><td>'+r.marca+'</td><td class="num">'+fmt$(r.venta)+'</td>';
+    html+='<td class="num '+(r.cm<0?'neg':'pos')+'">'+fmt$(r.cm)+'</td>';
+    html+='<td class="num '+(r.pct<0?'neg':r.pct<10?'warn':'pos')+'">'+fmtPct(r.pct)+'</td>';
+    html+='<td><div class="bar-bg"><div class="bar-fill '+(r.cm<0?'neg':'pos')+'" style="width:'+bw.toFixed(0)+'%"></div></div></td>';
+    html+='<td class="num">'+Math.round(r.q).toLocaleString()+'</td></tr>';
+  });
+  html+='</tbody></table>';
+  if(document.getElementById('rubrosTable'))document.getElementById('rubrosTable').innerHTML=html;
+}
+
+// ── PAGE 4: CM NEGATIVAS ──────────────────────────────────────────────
+function renderNegativasWith(d){
+  var neg=d.filter(function(r){return r.cm<0;});
+  var tneg=sumField(neg,'cm'),tcm=sumField(d,'cm'),tv=sumField(d,'ventaSinIVA');
+  var pctNeg=(tneg/tcm*100).toFixed(1);
+
+  var gcvs=['TARJETA DE CREDITO','CREDITO PERSONAL','CONTADO y OTROS'];
+  var negGcv=gcvs.map(function(g){
+    var rows=neg.filter(function(r){return r.gcv===g;});
+    return {gcv:g,cm:sumField(rows,'cm'),n:rows.length};
+  });
+
+  var negMarca={};
+  neg.forEach(function(r){if(!negMarca[r.marca])negMarca[r.marca]=0;negMarca[r.marca]+=r.cm;});
+  var negMarcaArr=Object.keys(negMarca).map(function(k){return{marca:k,cm:negMarca[k]};}).sort(function(a,b){return a.cm-b.cm;}).slice(0,15);
+
+  var causa={
+    'Costo TB':sumField(neg,'costoTB'),'Arancel':sumField(neg,'arancel'),
+    'IIBB':Math.abs(sumField(neg,'iibb')),'Fletes':Math.abs(sumField(neg,'fletes')),
+    'Imp Déb/Créd':Math.abs(sumField(neg,'impDeb')),'Contracargos':Math.abs(sumField(neg,'contracargos'))
+  };
+  var topCausa=Object.keys(causa).reduce(function(a,b){return causa[a]>causa[b]?a:b;});
+
+  var html='<div class="kpi-row">';
+  html+=kpi('CM Negativa Total',fmt$(tneg),pctNeg+'% del CM total','red');
+  html+=kpi('Operaciones neg.',neg.length.toLocaleString(),(neg.length/(d.length||1)*100).toFixed(1)+'% del total','yellow');
+  html+=kpi('Peor subrubro',negMarcaArr[0]?negMarcaArr[0].marca.slice(0,18):'—',negMarcaArr[0]?fmt$(negMarcaArr[0].cm):'—','red');
+  html+=kpi('Principal causa',topCausa,fmt$(causa[topCausa])+' en neg','yellow');
+  html+='</div>';
+  html+='<div class="grid2">';
+  html+='<div class="card"><h3>CM neg por condición de venta</h3><div class="chart-wrap"><canvas id="ch_neg_gcv"></canvas></div></div>';
+  html+='<div class="card"><h3>Costos que generan CM negativa</h3><div class="chart-wrap"><canvas id="ch_neg_causa"></canvas></div></div>';
+  html+='</div>';
+  html+='<div class="grid2">';
+  html+='<div class="card"><h3>Top 15 subrubros con más CM negativa</h3><div class="chart-wrap tall"><canvas id="ch_neg_marca"></canvas></div></div>';
+  html+='<div class="card"><h3>Detalle por condición</h3>';
+  html+='<table class="tbl"><thead><tr><th>Condición</th><th class="num">CM$</th><th class="num">Ops</th><th class="num">CM/op</th></tr></thead><tbody>';
+  negGcv.forEach(function(g){
+    html+='<tr><td>'+g.gcv+'</td><td class="num neg">'+fmt$(g.cm)+'</td><td class="num">'+g.n+'</td>';
+    html+='<td class="num neg">'+fmtK(g.n?g.cm/g.n:0)+'</td></tr>';
+  });
+  html+='</tbody></table>';
+  html+='<br><h3 style="font-size:11px;font-weight:700;color:#c0d4e8;text-transform:uppercase;letter-spacing:.5px;margin-bottom:8px;padding-bottom:6px;border-bottom:1px solid #1e4976">Top subrubros</h3>';
+  html+='<table class="tbl"><thead><tr><th>Subrubro</th><th class="num">CM neg</th></tr></thead><tbody>';
+  negMarcaArr.slice(0,10).forEach(function(r){html+='<tr><td>'+r.marca+'</td><td class="num neg">'+fmt$(r.cm)+'</td></tr>';});
+  html+='</tbody></table></div></div>';
+  document.getElementById('pageNegativas').innerHTML=html;
+
+  doughnut('ch_neg_gcv',negGcv.map(function(g){return g.gcv.replace('CREDITO PERSONAL','Cred. Personal').replace('TARJETA DE CREDITO','Tarjeta').replace('CONTADO y OTROS','Contado');}),
+    negGcv.map(function(g){return Math.abs(g.cm/1e6);}),gcvs.map(function(g){return gcvColors[g];}));
+
+  var ck=Object.keys(causa), cv=ck.map(function(k){return +(causa[k]/1e6).toFixed(2);});
+  barChart('ch_neg_causa',ck,[{data:cv,backgroundColor:[C.red,C.orange,C.yellow,C.purple,C.teal,C.blue]}],{horiz:true});
+
+  barChart('ch_neg_marca',negMarcaArr.map(function(r){return r.marca.slice(0,20);}),
+    [{data:negMarcaArr.map(function(r){return +(r.cm/1e6).toFixed(2);}),backgroundColor:'rgba(255,90,90,.7)'}],{horiz:true});
+}
+
+// ── PAGE 5: CÓDIGOS NEGATIVOS ─────────────────────────────────────────
+var lastCodigosNeg=[];
+function renderCodigosData(d){
+  var neg=d.filter(function(r){return r.cm<0;});
+
+  // Agrupar por código
+  var artMap={};
+  neg.forEach(function(r){
+    var key=r.art+'||'+r.descr+'||'+r.marca;
+    if(!artMap[key])artMap[key]={art:r.art,descr:r.descr,marca:r.marca,cm:0,costoTB:0,arancel:0,iibb:0,fletes:0,impDeb:0,contracargos:0,ops:0,ncr:false,ventas:[]};
+    artMap[key].cm+=r.cm;
+    artMap[key].costoTB+=r.costoTB;
+    artMap[key].arancel+=r.arancel;
+    artMap[key].iibb+=r.iibb;
+    artMap[key].fletes+=r.fletes;
+    artMap[key].impDeb+=r.impDeb;
+    artMap[key].contracargos+=r.contracargos;
+    artMap[key].ops++;
+    if(r.cmNeg==='NCR')artMap[key].ncr=true;
+    artMap[key].ventas.push({dia:r.dia,gcv:r.gcv,desCv:r.desCv,tipoBanco:r.tipoBanco,cuotas:r.cuotas,zona:r.zona,cm:r.cm,venta:r.venta,q:r.q});
+  });
+
+  lastCodigosNeg=Object.values(artMap).map(function(a){
+    if(a.ncr){a.causa='NCR';}
+    else{
+      var costos={'Costo TB':Math.abs(a.costoTB),'Arancel':Math.abs(a.arancel),'IIBB':Math.abs(a.iibb),'Fletes':Math.abs(a.fletes),'Imp Déb/Créd':Math.abs(a.impDeb),'Contracargos':Math.abs(a.contracargos)};
+      var max=0;a.causa='Otros';
+      Object.keys(costos).forEach(function(k){if(costos[k]>max){max=costos[k];a.causa=k;}});
+    }
+    return a;
+  }).sort(function(a,b){return a.cm-b.cm;});
+
+  if(document.getElementById('pageCodigos').innerHTML===''){
+    renderCodigosShell();
+  }
+  // Poblar subrubros
+  var sel=document.getElementById('codigoFiltRubro');
+  if(sel){
+    var prev=sel.value;
+    sel.innerHTML='<option value="">Todos los subrubros</option>';
+    [...new Set(lastCodigosNeg.map(function(a){return a.marca;}))].sort().forEach(function(r){var o=document.createElement('option');o.value=r;o.textContent=r;sel.appendChild(o);});
+    sel.value=prev;
+  }
+  if(document.getElementById('codigoTotalNeg'))
+    document.getElementById('codigoTotalNeg').textContent=lastCodigosNeg.length+' artículos · $'+Math.abs(lastCodigosNeg.reduce(function(s,a){return s+a.cm;},0)/1e6).toFixed(1)+'M de CM negativa';
+  applyCodigoFilt();
+}
+
+function renderCodigosShell(){
+  var html='<div class="filters">';
+  html+='<input type="text" id="codigoBuscar" placeholder="Buscar código o descripción..." style="font-size:11px;background:#162030;border:1px solid #1e4976;border-radius:4px;padding:5px 9px;color:#c0d4e8;width:200px" oninput="applyCodigoFilt()">';
+  html+='<select id="codigoFiltCausa" onchange="applyCodigoFilt()"><option value="">Todas las causas</option><option>NCR</option><option>Costo TB</option><option>IIBB</option><option>Fletes</option><option>Arancel</option><option>Imp Déb/Créd</option><option>Contracargos</option><option>Otros</option></select>';
+  html+='<select id="codigoFiltRubro" onchange="applyCodigoFilt()"><option value="">Todos los subrubros</option></select>';
+  html+='<span class="fcount" id="codigoCount"></span>';
+  html+='</div>';
+  html+='<div class="card"><h3>Artículos con CM Negativa — <span id="codigoTotalNeg"></span></h3><div id="codigoTable"></div></div>';
+  document.getElementById('pageCodigos').innerHTML=html;
+}
+
+function applyCodigoFilt(){
+  var buscar=(document.getElementById('codigoBuscar')?document.getElementById('codigoBuscar').value:'').toLowerCase();
+  var causa=document.getElementById('codigoFiltCausa')?document.getElementById('codigoFiltCausa').value:'';
+  var rubro=document.getElementById('codigoFiltRubro')?document.getElementById('codigoFiltRubro').value:'';
+  var arr=lastCodigosNeg.filter(function(a){
+    return(!buscar||String(a.art).toLowerCase().includes(buscar)||a.descr.toLowerCase().includes(buscar))
+      &&(!causa||a.causa===causa)
+      &&(!rubro||a.marca===rubro);
+  });
+  if(document.getElementById('codigoCount'))document.getElementById('codigoCount').textContent=arr.length+' resultados';
+  renderCodigoTable(arr);
+}
+
+function renderCodigoTable(arr){
+  var html='<table class="tbl"><thead><tr>';
+  html+='<th style="width:20px"></th>';
+  html+='<th>Código</th><th>Descripción</th><th>Subrubro</th>';
+  html+='<th class="num">CM$</th><th class="num">Ops</th><th>Causa</th>';
+  html+='<th class="num">Costo TB</th><th class="num">IIBB</th><th class="num">Fletes</th><th class="num">Arancel</th>';
+  html+='</tr></thead><tbody>';
+  if(!arr.length){
+    html+='<tr><td colspan="11" style="text-align:center;color:#3a5570;padding:20px">Sin resultados</td></tr>';
+  } else {
+    arr.forEach(function(a,idx){
+      html+='<tr onclick="toggleExpand('+idx+')" style="cursor:pointer">';
+      html+='<td style="color:#4db6ff;font-size:12px;text-align:center" id="arr_'+idx+'">▶</td>';
+      html+='<td style="font-family:monospace;font-size:11px">'+a.art+'</td>';
+      html+='<td>'+a.descr+'</td>';
+      html+='<td style="font-size:10px;color:#7a9bb5">'+a.marca+'</td>';
+      html+='<td class="num neg">'+fmtK(a.cm)+'</td>';
+      html+='<td class="num">'+a.ops+'</td>';
+      html+='<td><span class="badge '+(cauBadge[a.causa]||'badge-blue')+'">'+a.causa+'</span></td>';
+      html+='<td class="num '+(a.costoTB>1000?'neg':'')+'">'+fmtK(a.costoTB)+'</td>';
+      html+='<td class="num">'+fmtK(Math.abs(a.iibb))+'</td>';
+      html+='<td class="num">'+fmtK(Math.abs(a.fletes))+'</td>';
+      html+='<td class="num">'+fmtK(Math.abs(a.arancel))+'</td>';
+      html+='</tr>';
+      // Fila expandida con detalle de ventas
+      html+='<tr class="expand-row" id="exp_'+idx+'"><td colspan="11">';
+      html+='<div style="padding:6px 0 4px;font-size:10px;color:#7a9bb5;margin-bottom:6px">OPERACIONES INDIVIDUALES</div>';
+      html+='<table class="tbl" style="font-size:10px"><thead><tr><th>Día</th><th>Condición</th><th>CSI / Banco</th><th>Cuotas</th><th>Zona</th><th class="num">Venta$</th><th class="num">CM$</th></tr></thead><tbody>';
+      a.ventas.forEach(function(v){
+        html+='<tr><td>'+shortDay(v.dia)+'</td>';
+        html+='<td><span class="badge '+(gcvColors[v.gcv]?'badge-blue':'badge-blue')+'">'+v.gcv.replace('TARJETA DE CREDITO','Tarjeta').replace('CREDITO PERSONAL','CP').replace('CONTADO y OTROS','Contado')+'</span></td>';
+        html+='<td style="max-width:180px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap" title="'+v.desCv+'">'+v.desCv+'</td>';
+        html+='<td style="text-align:center">'+v.cuotas+'</td>';
+        html+='<td>'+v.zona+'</td>';
+        html+='<td class="num">'+fmtK(v.venta)+'</td>';
+        html+='<td class="num neg">'+fmtK(v.cm)+'</td></tr>';
+      });
+      html+='</tbody></table></td></tr>';
+    });
+  }
+  html+='</tbody></table>';
+  if(document.getElementById('codigoTable'))document.getElementById('codigoTable').innerHTML=html;
+  // Guardar referencia para expand
+  window._codigosArr=arr;
+}
+
+function toggleExpand(idx){
+  var row=document.getElementById('exp_'+idx);
+  var arr=document.getElementById('arr_'+idx);
+  if(!row)return;
+  var open=row.style.display==='table-row';
+  row.style.display=open?'none':'table-row';
+  if(arr)arr.textContent=open?'▶':'▼';
+}
+</script>
+</body>
+</html>
